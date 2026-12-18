@@ -454,7 +454,7 @@ def _doctor_short_text(value, limit=None):
 
 def _is_snap_browser(path: str) -> bool:
     """True when a Chrome binary path lives under /snap/ (Snap confinement on Linux)."""
-    return bool(path) and "/snap/" in path.lower()
+    return bool(path) and "/snap/" in path.replace("\\", "/").lower()
 
 
 def _doctor_snap_probe_path(path: str) -> str:
@@ -1196,7 +1196,7 @@ def print_update_banner(out=None):
     if not newer:
         return
     print(f"[browser-harness] update available: {cur} -> {latest}", file=out)
-    print(f"[browser-harness] agents: run `browser-harness --update -y` to upgrade and restart the daemon", file=out)
+    print("[browser-harness] agents: run `browser-harness --update -y` to upgrade and restart the daemon", file=out)
     _cache_write({**cache, "banner_shown_on": today})
 
 
@@ -1438,7 +1438,7 @@ def run_doctor():
         if bname and bpath and _is_snap_browser(bpath):
             print("[snap-detect]")
             print(f"Browser: {bname} (snap) — WARNING: Snap confinement prevents CDP binding.")
-            print(f"  Fix: Install Chrome natively (see docs/snap-linux-headless.md)")
+            print("  Fix: Install Chrome natively (see docs/snap-linux-headless.md)")
             print(f"  Docs: {doc_url}")
     row("chrome running", chrome, "" if chrome else "start chrome/edge")
     row("daemon alive", daemon, "" if daemon else "see install.md")

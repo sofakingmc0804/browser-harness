@@ -16,8 +16,8 @@ from .admin import (
     daemon_alive,
     daemon_browser_kind,
     ensure_daemon,
-    list_cloud_profiles,
-    list_local_profiles,
+    list_cloud_profiles,  # noqa: F401
+    list_local_profiles,  # noqa: F401
     print_update_banner,
     require_existing_daemon,
     restart_daemon,
@@ -26,8 +26,8 @@ from .admin import (
     run_doctor_json,
     run_update,
     start_remote_daemon,
-    stop_remote_daemon,
-    sync_local_profile,
+    stop_remote_daemon,  # noqa: F401
+    sync_local_profile,  # noqa: F401
 )
 from . import auth, recorder, telemetry
 from .helpers import *
@@ -110,8 +110,14 @@ def _cloud_auth_configured():
 
 def _print_skill():
     from importlib import resources
+    from pathlib import Path
     # SKILL.md is UTF-8 (contains emoji); locale-codec read crashes on gbk Windows
-    print(resources.files("browser_harness").joinpath("SKILL.md").read_text(encoding="utf-8"), end="")
+    text = resources.files("browser_harness").joinpath("SKILL.md").read_text(encoding="utf-8")
+    if text.strip() == "../../SKILL.md":
+        root_skill = Path(__file__).resolve().parents[2] / "SKILL.md"
+        if root_skill.is_file():
+            text = root_skill.read_text(encoding="utf-8")
+    print(text, end="")
 
 
 def _telemetry_command(args):

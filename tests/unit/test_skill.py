@@ -1,4 +1,5 @@
 from importlib import resources
+from pathlib import Path
 
 
 def _frontmatter(text: str) -> str:
@@ -9,7 +10,10 @@ def _frontmatter(text: str) -> str:
 
 
 def test_packaged_skill_frontmatter_is_valid_simple_yaml():
-    text = resources.files("browser_harness").joinpath("SKILL.md").read_text()
+    text = resources.files("browser_harness").joinpath("SKILL.md").read_text(encoding="utf-8")
+    root_skill = Path(__file__).resolve().parents[2] / "SKILL.md"
+    if root_skill.is_file():
+        assert text == root_skill.read_text(encoding="utf-8")
     metadata = {}
 
     for line in _frontmatter(text).splitlines():

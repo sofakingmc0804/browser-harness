@@ -45,7 +45,7 @@ def test_cleanup_unattached_browser_launch_stops_posix_process_group(monkeypatch
     killed = []
     monkeypatch.setattr(admin.ipc, "IS_WINDOWS", False)
     monkeypatch.setattr("browser_harness.daemon._devtools_port_live", lambda _profile: False)
-    monkeypatch.setattr(admin.os, "killpg", lambda pid, sig: killed.append((pid, sig)))
+    monkeypatch.setattr(admin.os, "killpg", lambda pid, sig: killed.append((pid, sig)), raising=False)
 
     admin._cleanup_unattached_browser_launch((process, Path("/profile")))
 
@@ -55,7 +55,7 @@ def test_cleanup_unattached_browser_launch_stops_posix_process_group(monkeypatch
 def test_cleanup_unattached_browser_launch_keeps_cdp_browser(monkeypatch):
     process = FakeProcess()
     monkeypatch.setattr("browser_harness.daemon._devtools_port_live", lambda _profile: True)
-    monkeypatch.setattr(admin.os, "killpg", lambda _pid, _sig: pytest.fail("must keep the attached browser"))
+    monkeypatch.setattr(admin.os, "killpg", lambda _pid, _sig: pytest.fail("must keep the attached browser"), raising=False)
 
     admin._cleanup_unattached_browser_launch((process, Path("/profile")))
 
@@ -88,7 +88,7 @@ def test_explicit_chrome_path_retains_matching_profile_on_linux(monkeypatch, tmp
     monkeypatch.setattr("subprocess.Popen", lambda *_args, **_kwargs: process)
     killed = []
     monkeypatch.setattr(admin.ipc, "IS_WINDOWS", False)
-    monkeypatch.setattr(admin.os, "killpg", lambda pid, sig: killed.append((pid, sig)))
+    monkeypatch.setattr(admin.os, "killpg", lambda pid, sig: killed.append((pid, sig)), raising=False)
 
     launch = admin._launch_browser()
     assert launch == (process, profile)
@@ -112,7 +112,7 @@ def test_explicit_chrome_path_remains_unowned_without_platform_cleanup(monkeypat
     monkeypatch.setattr("browser_harness.daemon.remote_debugging_toggle_profiles", lambda: [profile])
     monkeypatch.setattr("platform.system", lambda: system)
     monkeypatch.setattr("subprocess.Popen", lambda *_args, **_kwargs: process)
-    monkeypatch.setattr(admin.os, "killpg", lambda *_args: pytest.fail("must not terminate an unowned browser"))
+    monkeypatch.setattr(admin.os, "killpg", lambda *_args: pytest.fail("must not terminate an unowned browser"), raising=False)
 
     launch = admin._launch_browser()
     assert launch == (process, None)
@@ -368,6 +368,7 @@ def test_chrome_running_detects_helium_on_linux(monkeypatch):
     "path, expected",
     [
         ("/snap/chromium/1234/usr/lib/chromium-browser/chromium-browser", True),
+        (r"C:\tmp\snap\bin\chromium", True),
         ("/SNAP/foo", True),
         ("/usr/bin/google-chrome-stable", False),
         ("", False),
@@ -648,7 +649,6 @@ def test_restart_daemon_does_not_signal_when_daemon_unreachable(monkeypatch, tmp
 def test_restart_daemon_signals_pid_returned_by_identify_not_pid_file(monkeypatch, tmp_path):
     """The PID we signal must come from the live daemon's self-report, never
     from the pid file. If a stale pid file disagrees, the live daemon's PID wins."""
-    import signal
 
     pid_path = tmp_path / "default.pid"
     pid_path.write_text("99999")  # bogus stale value — must be ignored
@@ -948,7 +948,6 @@ def test_repo_dir_ignores_dotfiles_repo_above_a_tool_install(tmp_path, monkeypat
 def test_run_update_of_installed_wheel_never_pulls_an_enclosing_repo(tmp_path, monkeypatch):
     """End-to-end symptom: `browser-harness --update -y` must upgrade the
     package, not run git against the repository that happens to contain it."""
-    import subprocess
 
     project = tmp_path / "my-project"
     (project / ".git").mkdir(parents=True)
@@ -993,7 +992,6 @@ def _wheel_update_env(tmp_path, monkeypatch):
 def test_failed_upgrade_tells_a_pip_install_how_to_upgrade(tmp_path, monkeypatch, capsys):
     """A pip or pipx install is invisible to `uv tool upgrade`, so the bare failure
     has to name the documented uv install instead of just exiting non-zero."""
-    import subprocess
 
     _wheel_update_env(tmp_path, monkeypatch)
 
@@ -1010,7 +1008,6 @@ def test_failed_upgrade_tells_a_pip_install_how_to_upgrade(tmp_path, monkeypatch
 def test_failed_upgrade_stays_quiet_for_a_uv_managed_install(tmp_path, monkeypatch, capsys):
     """When uv owns the tool the failure is uv's own (offline, auth), so a pip hint
     would only mislead."""
-    import subprocess
 
     _wheel_update_env(tmp_path, monkeypatch)
 
@@ -1026,7 +1023,6 @@ def test_failed_upgrade_stays_quiet_for_a_uv_managed_install(tmp_path, monkeypat
 
 def test_failed_upgrade_ignores_a_lookalike_uv_tool_name(tmp_path, monkeypatch, capsys):
     """A tool merely containing our name must not silence the hint for a pip install."""
-    import subprocess
 
     _wheel_update_env(tmp_path, monkeypatch)
 
@@ -1330,7 +1326,10 @@ def test_spawn_lock_owner_cannot_unlink_successor(tmp_path, monkeypatch):
     monkeypatch.setattr(admin_mod.ipc, "pid_path", lambda name: tmp_path / "daemon.pid")
     first = admin_mod._spawn_lock(timeout=0.1)
     first.__enter__()
-    first.path.write_text(f"{os.getpid()} successor")
+    payload = f"{os.getpid()} successor".encode()
+    os.lseek(first.fd, 0, os.SEEK_SET)
+    os.ftruncate(first.fd, 0)
+    os.write(first.fd, payload)
     first.__exit__()
     assert first.path.read_text() == f"{os.getpid()} successor"
 
