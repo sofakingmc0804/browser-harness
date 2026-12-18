@@ -72,6 +72,8 @@ def test_no_args_empty_stdin_prints_usage():
 
 def test_cloud_bootstrap_on_headless_server(monkeypatch):
     """No daemon, no local Chrome, API key + BU_AUTOSPAWN set -> auto-provision cloud daemon."""
+    monkeypatch.delenv("BU_CDP_URL", raising=False)
+    monkeypatch.delenv("BU_CDP_WS", raising=False)
     monkeypatch.setenv("BROWSER_USE_API_KEY", "test-key")
     monkeypatch.setenv("BU_AUTOSPAWN", "1")
     with patch.object(sys, "argv", ["browser-harness"]), \
@@ -127,6 +129,7 @@ def test_empty_bu_cdp_url_does_not_block_bootstrap(monkeypatch):
     must not let `BU_CDP_URL=""` accidentally suppress cloud bootstrap on the headless
     fresh-box path #277 explicitly preserved."""
     monkeypatch.setenv("BU_CDP_URL", "")
+    monkeypatch.delenv("BU_CDP_WS", raising=False)
     monkeypatch.setenv("BROWSER_USE_API_KEY", "test-key")
     monkeypatch.setenv("BU_AUTOSPAWN", "1")
     with patch.object(sys, "argv", ["browser-harness"]), \
@@ -141,6 +144,8 @@ def test_empty_bu_cdp_url_does_not_block_bootstrap(monkeypatch):
 
 
 def test_bad_stored_cloud_auth_does_not_bootstrap_or_crash(monkeypatch):
+    monkeypatch.delenv("BU_CDP_URL", raising=False)
+    monkeypatch.delenv("BU_CDP_WS", raising=False)
     monkeypatch.setenv("BU_AUTOSPAWN", "1")
     with patch.object(sys, "argv", ["browser-harness"]), \
          patch("sys.stdin", StringIO("x = 1")), \

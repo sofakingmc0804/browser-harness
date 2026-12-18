@@ -19,9 +19,20 @@ def origin_profile(monkeypatch, tmp_path):
     return profile
 
 
-def test_origin_running_without_google_chrome(origin_profile):
+def test_origin_running_without_google_chrome(monkeypatch, origin_profile):
+    if os.name == "nt":
+        monkeypatch.setattr(
+            daemon.os,
+            "kill",
+            lambda *a: (_ for _ in ()).throw(AssertionError("os.kill(pid, 0) sends CTRL_C_EVENT on Windows")),
+        )
     (origin_profile / "SingletonLock").symlink_to(f"test-host-{os.getpid()}")
     assert daemon.supported_browser_running()
+
+
+def test_origin_dead_pid_is_not_running(origin_profile):
+    (origin_profile / "SingletonLock").symlink_to("test-host-2147480000")
+    assert not daemon.supported_browser_running()
 
 
 def test_origin_directory_alone_is_not_a_running_browser(origin_profile):
